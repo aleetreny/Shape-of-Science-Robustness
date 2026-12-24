@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Science Map Explorer - Ten Embedding Models</title>
+    <meta name="description" content="Compare how ten embedding models arrange 26 research areas and which neighbouring papers they share, using 500,000 OpenAlex records from 2000 to 2024.">
+    <meta name="author" content="Alejandro Treny Ortega">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="assets/fonts.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#maps">Skip to the maps</a>
+
+<div class="container">
+    <header>
+        <nav class="page-nav" aria-label="Sections">
+            <a href="#maps">Maps</a>
+            <a href="#ten-maps">All ten</a>
+            <a href="#results">Results</a>
+            <a href="#figures">Figures</a>
+            <a href="#method">Method</a>
+            <a href="#files">Article<span> and data</span></a>
+        </nav>
+        <h1>Science Map Explorer</h1>
+        <div class="subtitle">500,000 papers, ten embedding models</div>
+    </header>
+
+    <main class="workspace-grid">
+        <noscript><p class="load-error">The interactive maps need JavaScript. The <a href="#files">files below</a> include the article and supplement.</p></noscript>
+        <p class="load-error" id="load-error" hidden>The map data could not be loaded. Keep the assets folder next to index.html and open the page again.</p>
+
+        <!-- Controls Panel -->
+        <div class="controls-panel">
+            <div class="control-group unit-control">
+                <label for="period-select">Years</label>
+                <select id="period-select"></select>
+            </div>
+            <div class="control-group subfield-control">
+                <label id="area-label" for="area-button">Research Area</label>
+                <div class="custom-select" id="area-picker">
+                    <button type="button" class="custom-select-button" id="area-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="area-label area-value">
+                        <span class="custom-select-value" id="area-value">Medicine</span>
+                        <span class="custom-select-caret" aria-hidden="true">v</span>
+                    </button>
+                    <div class="custom-select-menu">
+                        <div class="custom-select-search-container">
+                            <input type="text" id="area-search" class="custom-select-search-input" placeholder="Search area..." autocomplete="off" spellcheck="false" role="combobox" aria-label="Search research areas" aria-expanded="false" aria-controls="area-options" aria-autocomplete="list">
+                        </div>
+                        <div class="custom-select-options-container" id="area-options" role="listbox" aria-labelledby="area-label"></div>
+                        <div class="custom-select-no-results" id="area-empty">No areas found</div>
+                    </div>
+                </div>
+            </div>
+            <div class="control-group method-control">
+                <label for="layer-select">Map Layer</label>
+                <select id="layer-select">
+                    <option value="0">Area centres</option>
+                    <option value="1">Two in focus</option>
+                    <option value="2">Papers by area</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Viewer Panel -->
+        <section class="viewer-card" id="maps" aria-labelledby="viewer-title" tabindex="-1">
+            <h2 id="viewer-title">Two models, the same papers</h2>
+            <p class="finding" id="finding"></p>
+            <div class="viewer-tools">
+                <span class="tools-label" id="examples-label">Examples</span>
+                <button type="button" class="win98-btn" data-example="medicine" title="The nearest area changes" aria-pressed="false">Medicine</button>
+                <button type="button" class="win98-btn" data-example="arts" title="The nearest area stays the same but the lists differ" aria-pressed="false">Arts &amp; Humanities</button>
+                <button type="button" class="win98-btn" id="colour" aria-pressed="false">Colour by area</button>
+                <span class="tools-gap"></span>
+                <button type="button" class="win98-btn" id="swap">Swap</button>
+                <button type="button" class="win98-btn" id="reset">Reset</button>
+            </div>
+            <div class="map-grid is-comparing">
+                <div class="map-panel">
+                    <div class="map-panel-title">
+                        <div class="model-control">
+                            <label for="model-a">Model A</label>
+                            <div class="select-box"><select id="model-a"></select></div>
+                        </div>
+                        <div id="title-0"></div>
+                    </div>
+                    <div class="map-image-container"><div class="plot" id="plot-0"><canvas></canvas><svg tabindex="0" role="application" aria-roledescription="map" aria-describedby="map-help"></svg></div></div>
+                </div>
+                <div class="map-panel">
+                    <div class="map-panel-title">
+                        <div class="model-control">
+                            <label for="model-b">Model B</label>
+                            <div class="select-box"><select id="model-b"></select></div>
+                        </div>
+                        <div id="title-1"></div>
+                    </div>
+                    <div class="map-image-container"><div class="plot" id="plot-1"><canvas></canvas><svg tabindex="0" role="application" aria-roledescription="map" aria-describedby="map-help"></svg></div></div>
+                </div>
+            </div>
+            <div class="paper-tools">
+                <p class="map-readout" id="readout" aria-live="polite"></p>
+                <button class="win98-btn" id="trace" type="button">Follow a paper</button>
+                <div id="steps" hidden>
+                    <button class="win98-btn" id="previous-paper" type="button" aria-label="Previous paper">Previous</button>
+                    <button class="win98-btn" id="next-paper" type="button" aria-label="Next paper">Next</button>
+                    <button class="win98-btn" id="clear-paper" type="button" aria-label="Clear paper selection">Clear</button>
+                </div>
+            </div>
+            <div class="reading-lists" id="reading-lists" aria-live="polite"></div>
+            <div class="map-key">
+                <span><i></i>Selected area</span>
+                <span class="key-near"><i></i>Nearest area by cosine similarity in the original space. Another point may look closer.</span>
+            </div>
+            <div class="map-key group-key"></div>
+            <div class="area-legend" id="area-legend" hidden></div>
+            <p class="visually-hidden" id="map-help">Use the arrow keys to move between area centres, Enter to select one and Escape to leave it. With papers shown, press N or P to step through the sample papers of the selected area. The same centre or paper is marked on both maps.</p>
+        </section>
+
+        <!-- All ten maps -->
+        <section class="viewer-card" id="ten-maps" aria-labelledby="ten-title" tabindex="-1">
+            <h2 id="ten-title">All ten models</h2>
+            <p class="finding" id="ten-finding"></p>
+            <div class="map-key group-key"></div>
+            <div class="thumb-grid" id="thumbs"></div>
+        </section>
+
+        <!-- Results -->
+        <section class="metrics-card" id="results" aria-labelledby="results-title" tabindex="-1">
+            <h2 class="metrics-header" id="results-title">What the Models Share</h2>
+            <div class="metrics-tabs" role="tablist" aria-labelledby="results-title">
+                <button type="button" class="metric-tab-btn active" role="tab" id="tab-selection" aria-controls="panel-selection" aria-selected="true">This Selection</button>
+                <button type="button" class="metric-tab-btn" role="tab" id="tab-pairs" aria-controls="panel-pairs" aria-selected="false" tabindex="-1">Model Pairs</button>
+                <button type="button" class="metric-tab-btn" role="tab" id="tab-areas" aria-controls="panel-areas" aria-selected="false" tabindex="-1">Research Areas</button>
+                <button type="button" class="metric-tab-btn" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1">Titles Only</button>
+                <button type="button" class="metric-tab-btn" role="tab" id="tab-time" aria-controls="panel-time" aria-selected="false" tabindex="-1">Change over Time</button>
+                <button type="button" class="metric-tab-btn" role="tab" id="tab-spread" aria-controls="panel-spread" aria-selected="false" tabindex="-1">Opposite Orderings</button>
+            </div>
+
+            <div class="metric-panel" role="tabpanel" id="panel-selection" aria-labelledby="tab-selection" tabindex="0">
+                <div class="metric-explanation-banner" id="selection-summary"></div>
+                <div class="metrics-grid" id="selection-grid"></div>
+            </div>
+
+            <div class="metric-panel" role="tabpanel" id="panel-pairs" aria-labelledby="tab-pairs" tabindex="0" hidden>
+                <div class="metric-explanation-banner">Each cell is the mean percentage of neighbours shared across all 13,000 starting papers. Select a cell to compare its two models on the maps. The list length below applies to these tables only. The maps always use 25 neighbours.</div>
+                <div class="panel-body">
+                    <div class="quant-controls">
+                        <label for="k-select">Neighbours per list</label>
+                        <div class="select-box"><select id="k-select"><option>10</option><option selected>25</option><option>50</option></select></div>
+                    </div>
+                    <div class="matrix-grid" id="matrices"></div>
+                </div>
+            </div>
+
+            <div class="metric-panel" role="tabpanel" id="panel-areas" aria-labelledby="tab-areas" tabindex="0" hidden>
+                <div class="metric-explanation-banner" id="areas-banner"></div>
+                <div class="panel-body">
+                    <div class="quant-controls">
+                        <label for="sort-select">Order by</label>
+                        <div class="select-box"><select id="sort-select">
+                            <option value="match">Same nearest area</option>
+                            <option value="rho">Rank correlation</option>
+                            <option value="local">Shared, same area and period</option>
+                            <option value="open">Shared, full collection</option>
+                            <option value="name">Area name</option>
+                        </select></div>
+                    </div>
+                    <div class="table-wrap" tabindex="0" role="region" aria-label="Agreement by research area"><table class="metrics-comparison-table" id="area-table"></table></div>
+                </div>
+            </div>
+
+            <div class="metric-panel" role="tabpanel" id="panel-text" aria-labelledby="tab-text" tabindex="0" hidden>
+                <div class="metric-explanation-banner">A separate comparison of 52,000 papers, 2,000 per area. Each list holds the 25 nearest papers in the same area, with all periods pooled. The percentages count neighbours <strong>replaced</strong>, so lower means more alike.</div>
+                <div class="panel-body">
+                    <div class="chart-key">
+                        <span><i class="mark"></i>Switch to another model (mean of nine)</span>
+                        <span><i class="mark square"></i>Same model, title only</span>
+                        <span><i class="mark triangle"></i>Same model, abstract only</span>
+                    </div>
+                    <div class="table-wrap" tabindex="0" role="region" aria-label="Neighbours replaced by model"><table class="metrics-comparison-table" id="text-table"></table></div>
+                    <p class="panel-text" id="text-note"></p>
+                </div>
+            </div>
+
+            <div class="metric-panel" role="tabpanel" id="panel-time" aria-labelledby="tab-time" tabindex="0" hidden>
+                <div class="metric-explanation-banner">The angle between the centres of the same area in two periods, within one model. Samples of 1,000 papers from a single period give the reference. Angles have a different scale in each model, so compare the two marks on a row.</div>
+                <div class="panel-body">
+                    <div class="quant-controls">
+                        <label for="lag-select">Years between period starts</label>
+                        <div class="select-box"><select id="lag-select"><option>5</option><option>10</option><option>15</option><option selected>20</option></select></div>
+                    </div>
+                    <div class="chart-key">
+                        <span><i class="mark"></i>Samples from two periods</span>
+                        <span><i class="mark open"></i>Samples from the same period</span>
+                    </div>
+                    <div class="table-wrap" tabindex="0" role="region" aria-label="Change in area centres by model"><table class="metrics-comparison-table" id="time-table"></table></div>
+                    <p class="panel-text">Individual centres move, but the arrangement of the 26 areas changes little. Within a model, mean corrected CKA is 0.994 between consecutive periods and 0.967 between 2000–04 and 2020–24. A value of 1 means the same pattern of relationships.</p>
+                </div>
+            </div>
+
+            <div class="metric-panel" role="tabpanel" id="panel-spread" aria-labelledby="tab-spread" tabindex="0" hidden>
+                <div class="metric-explanation-banner">Which of two areas has the more widely dispersed papers? A model's answer counts only if it is the same in all 26 selections of papers. Two models are opposed when each keeps its own answer and the answers differ.</div>
+                <div class="panel-body">
+                    <div class="table-wrap" tabindex="0" role="region" aria-label="Opposite orderings by minimum difference"><table class="metrics-comparison-table" id="spread-table"></table></div>
+                    <p class="panel-text">For example, SPECTER places papers in Medicine further apart in angle than those in Arts and Humanities (59.2° and 48.0°). BERT gives the opposite ordering (30.9° and 37.3°). Many reversals involve small differences, as the lower rows show. The comparison is exploratory and describes geometry. A wider spread does not mean that an area covers more topics.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Figures -->
+        <section class="metrics-card" id="figures" aria-labelledby="figures-title" tabindex="-1">
+            <h2 class="metrics-header" id="figures-title">Figures from the Article</h2>
+            <div class="metrics-tabs" role="tablist" aria-labelledby="figures-title" id="figure-tabs"></div>
+            <figure class="figure-body" id="figure-panel" role="tabpanel" tabindex="0">
+                <div class="figure-frame"><a id="figure-zoom" href="assets/figure-1.svg" target="_blank" rel="noopener"><img id="figure-image" src="assets/figure-1.svg" alt="Agreement in the arrangement of 26 research areas"></a></div>
+                <figcaption id="figure-caption"></figcaption>
+            </figure>
+        </section>
+
+        <!-- Academic Description Section -->
+        <div class="description-section">
+            <h2>What This Website Shows</h2>
+            <p>
+                Suppose two people look for papers related to the same article, in the same collection, and the only difference is the model that represents the text. How many of the same papers will they find? This website accompanies my study of that question. It compares ten embedding models on <strong>500,000 OpenAlex records</strong> published from 2000 to 2024, grouped into 26 research areas and five periods.
+            </p>
+
+            <h3 id="found" tabindex="-1">What I Found</h3>
+            <ol class="process-list">
+                <li><strong>The broad arrangement is similar.</strong> I compared how ten models arrange the 26 area centres. On a measure where 1 means the same pattern of relationships, the average agreement between models was 0.942. In a separate check with 256 papers per group, agreement was 0.940 for the research areas and 0.627 when I grouped the same papers at random. <a href="#ten-maps">See all ten maps</a></li>
+                <li><strong>The nearest area can still change.</strong> Two models choose the same nearest area in 4,165 of 5,850 comparisons (71.2%). For Medicine they do so in 45 of 225. <a href="#maps" data-example="medicine">See Medicine on the maps</a></li>
+                <li><strong>The reading lists differ much more.</strong> For the same 13,000 starting papers, two models share 30.2% of the 25 nearest neighbours within an area and period, and 17.4% across the full collection. That is about eight papers and about four. <a href="#maps" data-example="arts">See an example</a></li>
+                <li><strong>What if only titles are available?</strong> Among 52,000 papers, removing the abstracts left 221 of 260 nearest-area choices (85%) unchanged. It replaced 70.7% of the neighbours on each reading list on average. Switching models while keeping the abstracts replaced 68.8%. <a href="#results" data-tab="tab-text">Compare the models</a></li>
+                <li><strong>Which area has more widely dispersed papers?</strong> For 262 of 325 area pairs, I could find two models that consistently gave opposite answers about angular spread. Counting each model pair separately, this happened in 3,932 of 14,625 comparisons (26.9%). Requiring differences above 5% in every selection reduced those counts to 96 of 325 and 338 of 14,625 (2.3%). <a href="#results" data-tab="tab-spread">See the counts</a></li>
+            </ol>
+
+            <h3 id="method" tabindex="-1">How the Maps Are Made</h3>
+            <ol class="process-list">
+                <li>Each model turns the title and abstract of a paper into a <strong>vector</strong>, a list of numbers that gives the paper a position. The models are used as published, without retraining.</li>
+                <li>Every vector is scaled to unit length. The centre of an area is the normalised average of all its papers in the chosen period.</li>
+                <li>The first two principal components of the 26 centres give the drawing. The sample papers are projected onto the same axes.</li>
+                <li>Each map is rotated or reflected, and uniformly rescaled, to match a common reference built from all ten models and five periods. The two large maps share one set of axis limits, and the ten small maps share another.</li>
+                <li>Each area keeps its colour in every model. The four colour families correspond to the <a href="https://github.com/ourresearch/openalex-help/blob/main/scripts/data/mintlify/api-reference/fields.mdx#all-26-fields" target="_blank" rel="noopener noreferrer">OpenAlex domains</a>. The blue circle and orange diamond mark the selected area and its closest neighbour.</li>
+            </ol>
+            <p>
+                The sample layer shows 100 papers per area in both maps, so the number of points says nothing about the size of an area. The two axes keep between 36.8% and 64.8% of the variation among centres, depending on the model and period. Of the 1,300 area centres in all the maps, only 520 have the same nearest area on the page as in the original space. This is why the diamond can mark an area that does not look closest.
+            </p>
+
+            <h3>How Agreement Is Measured</h3>
+            <p>
+                Choose <strong>Follow a paper</strong> to start with the first of the 100 papers in an area and period. Step through the sample or select a dot on either map. The ring marks the same paper in every model. Its OpenAlex link identifies the record, and the two bars show how many neighbours both models find for that paper. Clear the selection to see the averages again.
+            </p>
+            <p>
+                Nearest areas and neighbouring papers are ranked by cosine similarity in the original vectors, never from the drawing. A starting paper is excluded from its own list. The first search considers papers in the same area and period. The second considers the other 499,999 papers. Neighbour overlap is the number of papers in both lists divided by the length of the list, whatever their order. Corrected CKA compares whole patterns of relationships between the same areas in two models. It is not a percentage of correct placements.
+            </p>
+            <p>
+                The collection holds English-labelled articles, reviews and conference papers with usable abstracts. It starts from 400,000 random records and adds 100,000 to the smallest area and period groups, so its proportions do not represent all of science. The areas are OpenAlex labels, which organise the comparison and can be wrong for individual papers.
+            </p>
+
+            <p class="method-note">
+                Two models can suggest different papers that are equally useful. To judge relevance, someone would have to assess the papers themselves. If a conclusion rests on one map, try repeating the search or comparison with another model.
+            </p>
+
+            <h3 id="files" tabindex="-1">Files</h3>
+            <div class="table-wrap">
+                <table class="metrics-comparison-table file-table">
+                    <thead><tr><th scope="col">File</th><th scope="col">Contents</th><th scope="col">Format</th></tr></thead>
+                    <tbody>
+                        <tr><th scope="row"><a href="assets/article.pdf">Article</a></th><td>The full study, with methods, results and discussion.</td><td>PDF</td></tr>
+                        <tr><th scope="row"><a href="assets/supplement.pdf">Supplement</a></th><td>Definitions, controls and additional tables and figures.</td><td>PDF</td></tr>
+                        <tr><th scope="row"><a href="assets/replication.zip" download>Replication files</a></th><td>Measurements and code for the new searches, the area centres, the figures and the maps. They are used together with the data release below.</td><td>ZIP, 5 MB</td></tr>
+                        <tr><th scope="row"><a href="assets/area-maps.html">Compact maps</a></th><td>The interactive supplement in a single file that works offline.</td><td>HTML</td></tr>
+                        <tr><th scope="row"><a href="https://doi.org/10.5281/zenodo.22876602">Data release 1.1.0</a></th><td>Article identifiers, selections and measurements. The DOI belongs to the original data and code deposit.</td><td>Zenodo</td></tr>
+                        <tr><th scope="row"><a href="https://github.com/aleetreny/Shape-of-Science-Reproducibility">Base code</a></th><td>The same release on GitHub.</td><td>GitHub</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Reference</h3>
+            <p class="reference">Treny Ortega, A. (2026). <em>Different embedding models produce broadly the same science map macrostructure: An exploratory analysis</em>. Manuscript, University College London.</p>
+        </div>
+    </main>
+
+    <footer>
+        Alejandro Treny Ortega - University College London - 2026
+    </footer>
+</div>
+
+<div class="context-bar" id="context-bar" role="region" aria-label="Current comparison" hidden>
+    <span id="context-text" role="status"></span>
+    <button type="button" class="win98-btn" id="context-back" hidden></button>
+    <button type="button" class="win98-btn" id="context-maps" hidden>Show the maps</button>
+</div>
+
+<dialog class="win98-modal" id="help" aria-labelledby="help-title">
+    <div class="win98-title-bar"><span id="help-title">Help</span><button type="button" class="win98-close-btn" aria-label="Close">x</button></div>
+    <div class="win98-modal-body">
+        <div class="win98-help-content" id="help-content" tabindex="0"></div>
+        <div class="win98-modal-footer"><button type="button" class="win98-btn">OK</button></div>
+    </div>
+</dialog>
+
+<script src="assets/data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

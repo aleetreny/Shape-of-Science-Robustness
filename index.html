@@ -8,7 +8,7 @@
     <meta name="author" content="Alejandro Treny Ortega">
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="assets/fonts.css">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=4">
     <link rel="stylesheet" href="evidence.css">
 </head>
 <body>
@@ -19,7 +19,7 @@
         <a href="#maps">Maps</a>
         <a href="#ten-maps">All ten<span> models</span></a>
         <a href="#results">Findings</a>
-        <a href="#figures">Figures<span> and tables</span></a>
+        <a href="#figures" aria-label="Figures, tables and data">Figures<span>, tables</span><span class="nav-data"> &amp; data</span></a>
         <a href="#method">Method</a>
         <a href="#files">Files</a>
     </nav>
@@ -28,20 +28,20 @@
         <div class="subtitle">Would another model find the same papers?</div>
     </header>
 
-    <p class="lead">I mapped the same 500,000 papers with ten embedding models. They mostly agree on where research areas sit. When I ask what to read next, their lists differ.</p>
+    <p class="lead">I mapped 500,000 papers with ten models. They agree more on the map than on what to read next.</p>
 
     <main class="workspace-grid">
         <noscript><p class="load-error">The interactive maps need JavaScript. The <a href="#files">files below</a> include the article and supplement.</p></noscript>
         <p class="load-error" id="load-error" hidden>The map data could not be loaded. Keep the assets folder next to index.html and open the page again.</p>
 
         <!-- Controls Panel -->
-        <div class="controls-panel">
+        <div class="controls-panel" id="map-controls" role="group" aria-label="Choose a period and area" tabindex="-1">
             <div class="control-group unit-control">
                 <label for="period-select">Years</label>
                 <select id="period-select"></select>
             </div>
             <div class="control-group subfield-control">
-                <label id="area-label" for="area-button">Research Area</label>
+                <label id="area-label" for="area-button">Research area</label>
                 <div class="custom-select" id="area-picker">
                     <button type="button" class="custom-select-button" id="area-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="area-label area-value">
                         <span class="custom-select-value" id="area-value">Medicine</span>
@@ -49,7 +49,7 @@
                     </button>
                     <div class="custom-select-menu">
                         <div class="custom-select-search-container">
-                            <input type="text" id="area-search" class="custom-select-search-input" placeholder="Search area..." autocomplete="off" spellcheck="false" role="combobox" aria-label="Search research areas" aria-expanded="false" aria-controls="area-options" aria-autocomplete="list">
+                            <input type="text" id="area-search" class="custom-select-search-input" placeholder="Find an area" autocomplete="off" spellcheck="false" role="combobox" aria-label="Search research areas" aria-expanded="false" aria-controls="area-options" aria-autocomplete="list">
                         </div>
                         <div class="custom-select-options-container" id="area-options" role="listbox" aria-labelledby="area-label"></div>
                         <div class="custom-select-no-results" id="area-empty">No areas found</div>
@@ -62,6 +62,12 @@
         <section class="viewer-card" id="maps" aria-labelledby="viewer-title" tabindex="-1">
             <h2 id="viewer-title">Two models, the same papers</h2>
             <p class="finding" id="finding"></p>
+            <div class="map-key map-symbols">
+                <span><i></i>Selected area</span>
+                <span class="key-near"><i></i>Closest area</span>
+                <span class="sample-key">2,600 papers · 100 per area</span>
+                <button class="map-guide text-action" type="button" aria-haspopup="dialog">How to read the map</button>
+            </div>
             <div class="map-grid is-comparing">
                 <div class="map-panel">
                     <div class="map-panel-title">
@@ -84,21 +90,17 @@
                     <div class="map-image-container"><div class="plot" id="plot-1"><canvas></canvas><svg tabindex="0" role="application" aria-roledescription="map" aria-describedby="map-help"></svg></div></div>
                 </div>
             </div>
-            <div class="map-key">
-                <span><i></i>Selected area</span>
-                <span class="key-near"><i></i>Closest area using all the information in the model. The flat map can make another area look closer.</span>
-            </div>
             <div class="paper-tools">
-                <label class="check"><input type="checkbox" id="show-papers"> Show the papers</label>
+                <label class="check"><input type="checkbox" id="show-papers" checked> Show papers</label>
                 <button class="win98-btn" id="trace" type="button">Follow one paper</button>
                 <div id="steps" hidden>
                     <button class="win98-btn" id="next-paper" type="button">Another paper</button>
-                    <button class="win98-btn" id="clear-paper" type="button">Back to the average</button>
+                    <button class="win98-btn" id="clear-paper" type="button">Show average</button>
                 </div>
                 <button class="win98-btn" id="reset" type="button" disabled>Start again</button>
             </div>
             <p class="map-readout" id="readout" aria-live="polite"></p>
-            <details class="area-legend" id="area-legend"><summary><span class="group-key"></span><u>All 26 colours</u></summary></details>
+            <details class="area-legend" id="area-legend"><summary><span class="group-key"></span><u>All 26 areas</u></summary></details>
             <div id="selection-grid">
                 <div class="reading-lists" id="reading-lists">
                     <div class="list-heading">
@@ -118,48 +120,54 @@
         <section class="viewer-card" id="ten-maps" aria-labelledby="ten-title" tabindex="-1">
             <h2 id="ten-title">All ten models</h2>
             <p class="finding" id="ten-finding"></p>
+            <div class="map-key map-symbols">
+                <span><i></i><span id="ten-area"></span></span>
+                <span class="key-near"><i></i>Closest area</span>
+                <span class="sample-key">2,600 papers · 100 per area</span>
+                <button class="map-guide text-action" type="button" aria-haspopup="dialog">How to read the map</button>
+            </div>
             <div class="map-key group-key"></div>
+            <div class="ten-track">
+                <span id="ten-paper" role="status"></span>
+                <button type="button" class="text-action" id="ten-clear" hidden>Clear paper</button>
+            </div>
+            <p class="visually-hidden" id="ten-help">Select a dot to follow the same paper across all models. Use the arrow keys to step through papers and Escape to clear the selection.</p>
             <div class="thumb-grid" id="thumbs"></div>
+            <p class="chart-note">Each percentage shows how much of the variation among the 26 area centres fits on the map.</p>
         </section>
 
         <!-- Findings -->
         <section class="metrics-card" id="results" aria-labelledby="results-title" tabindex="-1">
-            <h2 class="metrics-header" id="results-title">What I Found</h2>
+            <h2 class="metrics-header" id="results-title">What I found</h2>
             <article class="answer" id="answer-overall">
-                <h3>Do the models agree on the overall map?</h3>
-                <p><strong>Largely, yes.</strong> I compared how each pair of models arranges the 26 areas. On a scale where 1 means the same pattern, they average 0.942. Averaging many papers explains part of this, so I also put the same papers into random groups. With 256 papers per group, the real areas give 0.940 and the random groups 0.627.</p>
-                <div class="answer-links">
-                    <button type="button" class="win98-btn" id="tab-overall" aria-expanded="false" aria-controls="panel-overall">Real and random groups</button>
-                    <a href="#ten-maps">See the ten maps</a> <a href="#figures" data-figure="1">Figure 1</a>
-                </div>
+                <h3><button class="answer-toggle" id="tab-overall" type="button" aria-expanded="false" aria-controls="panel-overall" aria-describedby="brief-overall">Do the models draw similar maps?</button></h3>
+                <p id="brief-overall">Yes. The 26 areas keep much the same arrangement across all ten models.</p>
                 <div class="metric-panel" role="region" id="panel-overall" aria-labelledby="tab-overall" hidden>
-                    <p class="panel-text">Mean agreement between pairs of models (corrected CKA). Each row draws the papers again many times. A specialty is a narrower group within an area, such as Cardiology within Medicine.</p>
+                    <div class="answer-links"><a href="#ten-maps">See the ten maps</a> <a href="#figures" data-figure="1">Figure 1</a></div>
+                    <p class="panel-text">Average agreement is 0.942 on a scale where 1 means the same pattern. To see how much averaging alone explains, I compared real areas with random groups of the same size.</p>
+                    <p class="panel-text">With 256 papers per group, agreement averages 0.940 for real areas and 0.627 for random groups. The table shows corrected CKA across repeated samples. A speciality is a narrower group, such as Cardiology within Medicine.</p>
                     <div class="table-wrap" tabindex="0" role="region" aria-label="Agreement for real and random groups"><table class="metrics-comparison-table" id="overall-table"></table></div>
                 </div>
             </article>
 
             <article class="answer" id="answer-areas">
-                <h3>Do they agree on the closest area?</h3>
-                <p><strong>Often, but not always.</strong> Two models choose the same closest area in 4,165 of 5,850 comparisons (71.2%). They agree least on Medicine, in 45 of 225.</p>
-                <div class="answer-links">
-                    <button type="button" class="win98-btn" id="tab-areas" aria-expanded="false" aria-controls="panel-areas">All 26 areas</button>
-                    <a href="#maps" data-example="medicine">See Medicine on the maps</a> <a href="#figures" data-figure="S13">Figure S13</a>
-                </div>
+                <h3><button class="answer-toggle" id="tab-areas" type="button" aria-expanded="false" aria-controls="panel-areas" aria-describedby="brief-areas">Do they agree on the closest area?</button></h3>
+                <p id="brief-areas">Models agree in <strong>71% of comparisons</strong>. They disagree most often about Medicine.</p>
                 <div class="metric-panel" role="region" id="panel-areas" aria-labelledby="tab-areas" hidden>
+                    <div class="answer-links"><a href="#maps" data-example="medicine">Compare Medicine</a> <a href="#figures" data-figure="S13">Figure S13</a></div>
+                    <p class="panel-text">I found 4,165 matches in 5,850 comparisons (71.2%). For Medicine, only 45 of 225 matched.</p>
                     <p class="panel-text" id="areas-banner"></p>
                     <div class="table-wrap" tabindex="0" role="region" aria-label="Agreement by research area"><table class="metrics-comparison-table" id="area-table"></table></div>
                 </div>
             </article>
 
             <article class="answer" id="answer-pairs">
-                <h3>Would you find the same papers?</h3>
-                <p><strong>Only some of them.</strong> I took 13,000 starting papers and asked each model for the 25 closest to each one. Two models share 30.2% of the list when they search within the same area and period, and 17.4% when they search the full collection. That is about eight papers and about four.</p>
-                <div class="answer-links">
-                    <button type="button" class="win98-btn" id="tab-pairs" aria-expanded="false" aria-controls="panel-pairs">All 45 pairs of models</button>
-                    <a href="#maps" data-example="arts">See Arts and Humanities on the maps</a> <a href="#figures" data-figure="2">Figure 2</a> <a href="#figures" data-figure="S12">Figure S12</a>
-                </div>
+                <h3><button class="answer-toggle" id="tab-pairs" type="button" aria-expanded="false" aria-controls="panel-pairs" aria-describedby="brief-pairs">Would I get the same reading list?</button></h3>
+                <p id="brief-pairs">For a list of 25, two models share about <strong>eight papers</strong> within one area and period, and <strong>four</strong> across the full collection.</p>
                 <div class="metric-panel" role="region" id="panel-pairs" aria-labelledby="tab-pairs" hidden>
-                    <p class="panel-text">Each number is the average percentage of papers that two models share over all 13,000 starting papers. Select a number to compare that pair on the maps. The maps and both tables use the list length you choose here.</p>
+                    <div class="answer-links"><a href="#maps" data-example="arts">Compare Arts and Humanities</a> <a href="#figures" data-figure="2">Figure 2</a> <a href="#figures" data-figure="S12">Figure S12</a></div>
+                    <p class="panel-text">I started both searches from the same 13,000 papers. The average overlap was 30.2% within an area and period and 17.4% across all 500,000 papers.</p>
+                    <p class="panel-text">Choose a list length, then select a percentage to compare that pair on the maps.</p>
                     <div class="quant-controls">
                         <label for="k-select">Papers per list</label>
                         <div class="select-box"><select id="k-select"><option>10</option><option selected>25</option><option>50</option></select></div>
@@ -169,16 +177,14 @@
             </article>
 
             <article class="answer" id="answer-text">
-                <h3>What if you only have the titles?</h3>
-                <p><strong>The areas stay close to where they were, but the reading lists change.</strong> Without abstracts, 221 of 260 closest-area choices (85%) remain the same. On average, 70.7% of the papers on each list are replaced. Keeping the abstracts and switching models replaces 68.8%.</p>
-                <div class="answer-links">
-                    <button type="button" class="win98-btn" id="tab-text" aria-expanded="false" aria-controls="panel-text">Results for each model</button>
-                    <a href="#figures" data-figure="3">Figure 3</a>
-                </div>
+                <h3><button class="answer-toggle" id="tab-text" type="button" aria-expanded="false" aria-controls="panel-text" aria-describedby="brief-text">What if I use just the titles?</button></h3>
+                <p id="brief-text">The closest area stays the same 85% of the time, yet <strong>71% of the papers</strong> on the lists change.</p>
                 <div class="metric-panel" role="region" id="panel-text" aria-labelledby="tab-text" hidden>
-                    <p class="panel-text">I used a separate set of 52,000 papers here, 2,000 per area. Each list has the 25 closest papers in the same area, from any period. The percentages count papers <strong>replaced</strong>, so lower means more alike.</p>
+                    <div class="answer-links"><a href="#figures" data-figure="3">Figure 3</a></div>
+                    <p class="panel-text">With titles alone, 221 of 260 nearest areas stayed the same. Removing abstracts replaced 70.7% of the papers on a list, compared with 68.8% when I changed the model.</p>
+                    <p class="panel-text">Here I used 52,000 papers, 2,000 per area. Each model picked 25 neighbours from the same area across all periods. Lower percentages mean more similar lists.</p>
                     <div class="chart-key">
-                        <span><i class="mark"></i>Switch to another model (mean of nine)</span>
+                        <span><i class="mark"></i>Switch models (mean of nine)</span>
                         <span><i class="mark square"></i>Same model, title only</span>
                         <span><i class="mark triangle"></i>Same model, abstract only</span>
                     </div>
@@ -188,16 +194,14 @@
             </article>
 
             <article class="answer" id="answer-time">
-                <h3>Does the map change over time?</h3>
-                <p><strong>Areas move, but their arrangement changes little.</strong> I compared each model with itself across periods. Average agreement was 0.994 between consecutive periods and 0.967 between 2000–04 and 2020–24.</p>
-                <div class="answer-links">
-                    <button type="button" class="win98-btn" id="tab-time" aria-expanded="false" aria-controls="panel-time">How far the areas move</button>
-                    <a href="#figures" data-figure="1">Figure 1</a>
-                </div>
+                <h3><button class="answer-toggle" id="tab-time" type="button" aria-expanded="false" aria-controls="panel-time" aria-describedby="brief-time">How much changes over time?</button></h3>
+                <p id="brief-time">Individual areas move. The overall arrangement stays similar, even <strong>20 years apart</strong>.</p>
                 <div class="metric-panel" role="region" id="panel-time" aria-labelledby="tab-time" hidden>
-                    <p class="panel-text">I measure the angle between the centres of the same area in two periods. Two samples of 1,000 papers from a single period show how much a centre moves just because the papers differ. Each model has its own scale, so compare the two marks on a row.</p>
+                    <div class="answer-links"><a href="#figures" data-figure="1">Figure 1</a></div>
+                    <p class="panel-text">For each model I compared the map with itself in another period. Agreement averaged 0.994 for consecutive periods and 0.967 for 2000–04 versus 2020–24.</p>
+                    <p class="panel-text">The angle measures how far an area centre moved. Two samples of 1,000 papers from the same period give a baseline. Compare the two marks within each row.</p>
                     <div class="quant-controls">
-                        <label for="lag-select">Years between period starts</label>
+                        <label for="lag-select">Years apart</label>
                         <div class="select-box"><select id="lag-select"><option>5</option><option>10</option><option>15</option><option selected>20</option></select></div>
                     </div>
                     <div class="chart-key">
@@ -209,16 +213,13 @@
             </article>
 
             <article class="answer" id="answer-spread">
-                <h3>Which of two areas has more widely spread papers?</h3>
-                <p><strong>It can depend on the model.</strong> For 262 of 325 pairs of areas, I found two models that give opposite answers, and each keeps its answer when I change the papers. Many of these differences are small. If I require a difference above 5%, 96 pairs remain.</p>
-                <div class="answer-links">
-                    <button type="button" class="win98-btn" id="tab-spread" aria-expanded="false" aria-controls="panel-spread">Counts by size of difference</button>
-                    <a href="#figures" data-figure="4">Figure 4</a>
-                </div>
+                <h3><button class="answer-toggle" id="tab-spread" type="button" aria-expanded="false" aria-controls="panel-spread" aria-describedby="brief-spread">Which area has more widely scattered papers?</button></h3>
+                <p id="brief-spread">Even with consistent results across samples, two models can give <strong>opposite answers</strong>.</p>
                 <div class="metric-panel" role="region" id="panel-spread" aria-labelledby="tab-spread" hidden>
-                    <p class="panel-text">I count a model's answer only if it is the same in all 26 selections of papers. Two models are opposed when each keeps its own answer and the answers differ.</p>
+                    <div class="answer-links"><a href="#figures" data-figure="4">Figure 4</a></div>
+                    <p class="panel-text">I found opposite answers for 262 of 325 pairs of areas. Requiring a difference above 5% left 96 pairs. I only counted answers that held across all 26 samples.</p>
                     <div class="table-wrap" tabindex="0" role="region" aria-label="Opposite answers by minimum difference"><table class="metrics-comparison-table" id="spread-table"></table></div>
-                    <p class="panel-text">SPECTER, for example, places papers in Medicine further apart in angle than those in Arts and Humanities (59.2° and 48.0°). BERT gives the opposite order (30.9° and 37.3°). This part of the study is exploratory and describes geometry. A wider spread does not mean that an area covers more topics.</p>
+                    <p class="panel-text">SPECTER spreads Medicine more widely than Arts and Humanities (59.2° versus 48.0°). BERT reverses the order (30.9° versus 37.3°). Wider angles alone cannot tell us how many topics an area covers.</p>
                 </div>
             </article>
         </section>
@@ -278,48 +279,43 @@
 
         <!-- Academic Description Section -->
         <div class="description-section">
-            <h2 id="method" tabindex="-1">How I Did It</h2>
-            <h3>From papers to maps</h3>
-            <ol class="process-list">
-                <li>I collected 500,000 OpenAlex records published from 2000 to 2024. Each model read the same titles and abstracts and gave every paper a <strong>vector</strong>, a list of numbers that works as its position. I used the models as published, without retraining them.</li>
-                <li>I scaled every vector to unit length. The centre of an area is the normalised average of all its papers in the chosen period.</li>
-                <li>I drew each map with the first two principal components of its 26 centres, and placed the papers on the same axes.</li>
-                <li>I rotated or reflected each map, and rescaled it uniformly, to match one common reference for all ten models and five periods. The two large maps share their axis limits, and so do the ten small ones.</li>
-                <li>Each area keeps its colour in every model. The four colour families are the <a href="https://github.com/ourresearch/openalex-help/blob/main/scripts/data/mintlify/api-reference/fields.mdx#all-26-fields" target="_blank" rel="noopener noreferrer">OpenAlex domains</a>.</li>
-            </ol>
-
-            <h3>What a map can and cannot tell you</h3>
-            <p>
-                I calculate the closest areas and papers with cosine similarity in the full vectors, never from the drawing. The two axes keep between 36.8% and 64.8% of the variation among centres, depending on the model and period. Of the 1,300 area centres in all the maps, only 520 have the same closest area on the page as in the full vectors. This is why the diamond can mark an area that does not look closest.
-            </p>
-            <p>
-                Each map shows 100 papers per area, so the number of points says nothing about the size of an area. These are also the starting papers of the searches.
-            </p>
-
-            <h3>How I compare two models</h3>
-            <p>
-                For each starting paper, I count how many papers appear on both lists, whatever their order. The starting paper is never on its own list. In the first search the candidates come from the same area and period. In the second they are the other 499,999 papers. To compare whole maps I use <strong>corrected CKA</strong>, which looks at the pattern of relationships between the 26 areas. A value of 1 means the same pattern. It is not a percentage of correct placements.
-            </p>
-
-            <h3>What to keep in mind</h3>
-            <p>
-                The records are labelled as English articles, reviews and conference papers, and all have usable abstracts. I started with 400,000 random records and added 100,000 to the smallest groups, so the proportions do not represent all of science. The areas are OpenAlex labels and can be wrong for individual papers.
-            </p>
-            <p class="method-note">
-                A different list is not a worse list. Two models can suggest different papers that are equally useful, and only someone who reads them can judge that. If your conclusion rests on one map, try another model before you trust it.
-            </p>
+            <h2 id="method" tabindex="-1">How I made the maps</h2>
+            <p>I gave each model the same titles and abstracts. I measured similarity before drawing the maps, so the closest area can look farther away on screen.</p>
+            <details>
+                <summary>Which papers are on the maps?</summary>
+                <p>I used 500,000 OpenAlex records from 2000 to 2024. They were labelled as English articles, reviews or conference papers and had usable abstracts. I drew 400,000 at random and added 100,000 to the smallest groups. The sample does not reflect the size of each area in science. OpenAlex can also misclassify individual papers.</p>
+                <p>Each area centre uses all its papers in that period. For the dots, I picked the same 100 papers per area and period across all models. That gives 2,600 dots per map and 13,000 starting papers across five periods.</p>
+                <p>Each area keeps its colour across maps. The four colour families follow the <a href="https://github.com/ourresearch/openalex-help/blob/main/scripts/data/mintlify/api-reference/fields.mdx#all-26-fields" target="_blank" rel="noopener noreferrer">OpenAlex domains</a>.</p>
+            </details>
+            <details>
+                <summary>How do the ten models differ?</summary>
+                <p>I used the models as published, without retraining. SPECTER, SPECTER2 and SciNCL learn from citations. MPNet, MiniLM and SimCSE are used here to compare texts. BERT, SciBERT, BioBERT and PubMedBERT learn to predict words.</p>
+                <p><a href="#figures" data-table="2">Table 2 · Models and settings</a></p>
+            </details>
+            <details>
+                <summary>How do I align the maps?</summary>
+                <p>Each model represents a paper with a list of numbers called a vector. I scaled each vector to unit length, averaged the vectors in each area and scaled that average to unit length too.</p>
+                <p>I used the first two principal components of the 26 area centres as axes and plotted the individual papers on those axes. I rotated or reflected each map and applied a uniform scale to align it with a common reference. The two large maps share a scale, as do the ten small ones.</p>
+                <p>The axes capture 36.8% to 64.8% of the variation among centres. In 520 of 1,300 cases the nearest centre on the page matched the nearest one in the original model. The diamond always marks the model’s choice. A wider cloud on the page alone cannot establish that the papers are further apart in the full model.</p>
+            </details>
+            <details>
+                <summary>What counts as a match?</summary>
+                <p>I use cosine similarity in each model’s full vectors to rank nearby papers and areas. I count papers that appear on both lists, in any order. The starting paper is always excluded.</p>
+                <p>One search stays within the starting paper’s area and period. The other searches all 499,999 other papers. Two different lists can be equally useful.</p>
+                <p>For the map as a whole I compare relationships among the 26 areas using corrected CKA. A score of 1 means the same pattern. Agreement alone cannot tell us which map is more accurate.</p>
+            </details>
 
             <h3 id="files" tabindex="-1">Files</h3>
             <div class="table-wrap">
                 <table class="metrics-comparison-table file-table">
                     <thead><tr><th scope="col">File</th><th scope="col">Contents</th><th scope="col">Format</th></tr></thead>
                     <tbody>
-                        <tr><th scope="row"><a href="assets/article.pdf">Article</a></th><td>The full study, with methods, results and discussion.</td><td>PDF</td></tr>
-                        <tr><th scope="row"><a href="assets/supplement.pdf">Supplement</a></th><td>Definitions, controls and additional tables and figures.</td><td>PDF</td></tr>
-                        <tr><th scope="row"><a href="assets/replication.zip" download>Replication files</a></th><td>Measurements and code for the new searches, the area centres, the figures and the maps. They are used together with the data release below.</td><td>ZIP, 5 MB</td></tr>
-                        <tr><th scope="row"><a href="assets/area-maps.html">Compact maps</a></th><td>The interactive supplement to the article, in one file that works offline.</td><td>HTML</td></tr>
-                        <tr><th scope="row"><a href="https://doi.org/10.5281/zenodo.22876602">Data release 1.1.0</a></th><td>Article identifiers, selections and measurements. The DOI belongs to the original data and code deposit.</td><td>Zenodo</td></tr>
-                        <tr><th scope="row"><a href="https://github.com/aleetreny/Shape-of-Science-Reproducibility">Base code</a></th><td>The same release on GitHub.</td><td>GitHub</td></tr>
+                        <tr><th scope="row"><a href="assets/article.pdf">Article</a></th><td>The full study.</td><td>PDF</td></tr>
+                        <tr><th scope="row"><a href="assets/supplement.pdf">Supplement</a></th><td>Definitions, checks, figures and tables.</td><td>PDF</td></tr>
+                        <tr><th scope="row"><a href="assets/replication.zip" download>Replication files</a></th><td>Code and measurements for the additional analyses. Use with the data release below.</td><td>ZIP, 5 MB</td></tr>
+                        <tr><th scope="row"><a href="assets/area-maps.html">Compact maps</a></th><td>Two interactive maps in one offline file.</td><td>HTML</td></tr>
+                        <tr><th scope="row"><a href="https://doi.org/10.5281/zenodo.22876602">Data release 1.1.0</a></th><td>Original paper identifiers, samples and measurements.</td><td>Zenodo</td></tr>
+                        <tr><th scope="row"><a href="https://github.com/aleetreny/Shape-of-Science-Reproducibility">Base code</a></th><td>Original analysis code and data.</td><td>GitHub</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -351,6 +347,6 @@
 <script src="assets/data.js"></script>
 <script src="assets/catalog.js"></script>
 <script src="evidence.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

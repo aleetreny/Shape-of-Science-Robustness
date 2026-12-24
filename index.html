@@ -8,7 +8,7 @@
     <meta name="author" content="Alejandro Treny Ortega">
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="assets/fonts.css">
-    <link rel="stylesheet" href="styles.css?v=4">
+    <link rel="stylesheet" href="styles.css?v=5">
     <link rel="stylesheet" href="evidence.css">
 </head>
 <body>
@@ -63,9 +63,10 @@
             <h2 id="viewer-title">Two models, the same papers</h2>
             <p class="finding" id="finding"></p>
             <div class="map-key map-symbols">
-                <span><i></i>Selected area</span>
-                <span class="key-near"><i></i>Closest area</span>
-                <span class="sample-key">2,600 papers · 100 per area</span>
+                <span><i></i><span id="area-count">Selected area</span></span>
+                <span class="key-near"><i></i>Closest area in the model</span>
+                <span class="other-key"><i></i>Other areas</span>
+                <span class="sample-key" hidden>Sample of 2,600 papers</span>
                 <button class="map-guide text-action" type="button" aria-haspopup="dialog">How to read the map</button>
             </div>
             <div class="map-grid is-comparing">
@@ -91,11 +92,11 @@
                 </div>
             </div>
             <div class="paper-tools">
-                <label class="check"><input type="checkbox" id="show-papers" checked> Show papers</label>
-                <button class="win98-btn" id="trace" type="button">Follow one paper</button>
+                <label class="check"><input type="checkbox" id="show-papers"> Show sample papers</label>
+                <button class="win98-btn" id="trace" type="button" hidden>Follow one paper</button>
                 <div id="steps" hidden>
-                    <button class="win98-btn" id="next-paper" type="button">Another paper</button>
-                    <button class="win98-btn" id="clear-paper" type="button">Show average</button>
+                    <button class="win98-btn" id="next-paper" type="button">Next in this area</button>
+                    <button class="win98-btn" id="clear-paper" type="button">Area average</button>
                 </div>
                 <button class="win98-btn" id="reset" type="button" disabled>Start again</button>
             </div>
@@ -122,7 +123,7 @@
             <p class="finding" id="ten-finding"></p>
             <div class="map-key map-symbols">
                 <span><i></i><span id="ten-area"></span></span>
-                <span class="key-near"><i></i>Closest area</span>
+                <span class="key-near"><i></i>Closest area in the model</span>
                 <span class="sample-key">2,600 papers · 100 per area</span>
                 <button class="map-guide text-action" type="button" aria-haspopup="dialog">How to read the map</button>
             </div>
@@ -132,7 +133,7 @@
                 <button type="button" class="text-action" id="ten-clear" hidden>Clear paper</button>
             </div>
             <p class="visually-hidden" id="ten-help">Select a dot to follow the same paper across all models. Use the arrow keys to step through papers and Escape to clear the selection.</p>
-            <div class="thumb-grid" id="thumbs"></div>
+            <div class="thumb-grid has-papers" id="thumbs"></div>
             <p class="chart-note">Each percentage shows how much of the variation among the 26 area centres fits on the map.</p>
         </section>
 
@@ -284,8 +285,8 @@
             <details>
                 <summary>Which papers are on the maps?</summary>
                 <p>I used 500,000 OpenAlex records from 2000 to 2024. They were labelled as English articles, reviews or conference papers and had usable abstracts. I drew 400,000 at random and added 100,000 to the smallest groups. The sample does not reflect the size of each area in science. OpenAlex can also misclassify individual papers.</p>
-                <p>Each area centre uses all its papers in that period. For the dots, I picked the same 100 papers per area and period across all models. That gives 2,600 dots per map and 13,000 starting papers across five periods.</p>
-                <p>Each area keeps its colour across maps. The four colour families follow the <a href="https://github.com/ourresearch/openalex-help/blob/main/scripts/data/mintlify/api-reference/fields.mdx#all-26-fields" target="_blank" rel="noopener noreferrer">OpenAlex domains</a>.</p>
+                <p>Each area centre uses every paper in that area and period. For the reading lists, I used a fixed rule to draw 100 starting papers from each group. I sorted the OpenAlex IDs by a seeded hash and took the first 100. All models use those same papers.</p>
+                <p>The clouds show these 2,600 papers per period, 13,000 across all five periods. Each area keeps its colour across models. The four colour families follow the <a href="https://github.com/ourresearch/openalex-help/blob/main/scripts/data/mintlify/api-reference/fields.mdx#all-26-fields" target="_blank" rel="noopener noreferrer">OpenAlex domains</a>.</p>
             </details>
             <details>
                 <summary>How do the ten models differ?</summary>
@@ -344,9 +345,9 @@
     </div>
 </dialog>
 
-<script src="assets/data.js"></script>
+<script src="assets/data.js?v=5"></script>
 <script src="assets/catalog.js"></script>
 <script src="evidence.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

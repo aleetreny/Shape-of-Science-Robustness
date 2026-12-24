@@ -1105,7 +1105,6 @@ a:hover { color: #000080; }
 .plot .area-label.is-focus { fill: var(--accent-color); font-weight: bold; font-size: 12px; }
 .plot .area-label.is-near { fill: var(--near-color); font-weight: bold; font-size: 12px; }
 .plot .area-label.is-hover { fill: #000000; font-weight: bold; font-size: 12px; stroke-width: 4px; }
-.plot .area-label.is-hovered { fill: #000000; text-decoration: underline; }
 
 .map-key {
     display: flex;
@@ -1119,6 +1118,10 @@ a:hover { color: #000080; }
 .map-key span { display: inline-flex; align-items: center; gap: 0.45rem; }
 .map-key i { width: 11px; height: 11px; flex: none; border-radius: 50%; background: var(--accent-color); }
 .map-key .key-near i { width: 10px; height: 10px; border-radius: 0; transform: rotate(45deg); background: var(--near-color); }
+.map-key .other-key { margin-left: auto; }
+.map-key .other-key i { background: #909699; width: 9px; height: 9px; }
+.plot .other-area { fill: #909699; cursor: pointer; }
+.plot .other-area:hover { fill: #1a1a1a; }
 .map-readout {
     margin-top: 0.6rem;
     min-height: 2.9em;
@@ -1300,6 +1303,11 @@ header { margin-bottom: 1.1rem; }
 .swatches i { width: 9px; height: 9px; border-radius: 50%; }
 .area-legend summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1rem; cursor: pointer; list-style: none; }
 .area-legend summary::-webkit-details-marker { display: none; }
+#maps:not(.with-papers) .area-legend :is(.group-key, .legend-row i) { display:none; }
+#maps:not(.with-papers) .area-legend { background: transparent; padding: 0; border: 0; }
+#maps:not(.with-papers) .area-legend summary { min-height: 32px; align-items: center; }
+.reading-lists.is-example .list-title h3 { color: var(--accent-color); }
+.reading-lists.is-example #list-details > p:first-child { color: var(--text-color); background: #ffffe0; padding: 0.4rem 0.55rem; border-left: 3px solid #e6db55; }
 .area-legend summary u { color: var(--accent-color); text-underline-offset: 3px; }
 .area-legend summary u::after { content: " [+]"; }
 .area-legend[open] summary { margin-bottom: 0.5rem; }
@@ -1404,7 +1412,7 @@ th[aria-sort="ascending"] button::after { content: " ^"; }
     .thumb-grid { gap: 0.45rem; }
     .thumb { padding: 0.36rem; }
     .thumb-near { overflow-wrap: anywhere; }
-    .sample-key { margin-left: 0; }
+    .sample-key, .map-key .other-key { margin-left: 0; }
 }
 @media (min-width: 641px) and (max-width: 900px) {
     .container { padding-inline: 1rem; }
@@ -1425,7 +1433,7 @@ th[aria-sort="ascending"] button::after { content: " ^"; }
     .thumb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
     .paper-tools { flex-wrap: wrap; }
     .paper-tools .win98-btn { min-height: 40px; padding-inline: 10px; }
-    .check { min-height: 40px; margin-right: 0; }
+    .check { min-height: 40px; margin-right: 0; font-size: 0.75rem; }
     /* First the two choices about the map, then the paper. */
     .paper-tools #trace, .paper-tools #steps { order: 1; flex: 1 0 100%; }
     .paper-tools #steps .win98-btn { flex: 1; padding-inline: 5px; white-space: normal; }
@@ -1527,6 +1535,8 @@ th[aria-sort="ascending"] button::after { content: " ^"; }
 
 @media (max-width: 360px) {
     .page-nav .nav-data { display: none; }
+    .paper-tools #reset { font-size: 0.7rem; padding-inline: 5px; }
+    .paper-tools .check { font-size: 0.71rem; gap: .35rem; }
     .map-symbols { column-gap: 0.6rem; }
     .group-key .swatches { gap: 1px; }
     .group-key .swatches i { width: 7px; height: 7px; }

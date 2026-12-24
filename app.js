@@ -61,10 +61,13 @@
     }
 
     /* ---------- State ---------- */
-    const DEFAULTS = { period: 4, area: 16, a: 0, b: 3, papers: 1 };
+    const DEFAULTS = { period: 4, area: 16, a: 0, b: 3, papers: 0 };
     const state = { ...DEFAULTS };
     let hover = null; // 0-25: area centre. 26 onwards: sample paper.
     let pinned = null; // a sample paper that stays marked while the models change
+    // Following a paper from the ten maps reveals it temporarily in the pair.
+    // Clearing that example restores the layer the reader chose for the pair.
+    const paperLayer = () => !!state.papers || pinned !== null;
     let spot = null; // an area picked out from the colour legend
 
     // Choices inside the findings. They travel in the address together with the maps.
@@ -94,7 +97,7 @@
         state.papers = state.papers ? 1 : 0; // earlier addresses had two paper layers
         if (state.a === state.b) state.b = (state.a + 1) % MODELS.length;
         const number = q.get('paper');
-        if (state.papers && /^\d+$/.test(number) && +number >= 1 && +number <= 100) {
+        if ((state.papers || !q.has('papers')) && /^\d+$/.test(number) && +number >= 1 && +number <= 100) {
             pinned = 26 + state.area * 100 + Number(number) - 1;
         }
         for (const [key, fallback] of Object.entries(filters)) {
@@ -111,7 +114,10 @@
     /* Each change is a step in the browser history, so Back undoes it. */
     function writeHash(push, at) {
         const q = new URLSearchParams(state);
-        if (pinned !== null) q.set('paper', paperNumber(pinned));
+        if (pinned !== null) {
+            q.set('paper', paperNumber(pinned));
+            if (!state.papers) q.delete('papers');
+        }
         for (const [key, fallback] of Object.entries(filters)) {
             const value = $(key + '-select').value;
             if (value !== fallback) q.set(key, value);
@@ -199,7 +205,9 @@
         const add = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
         for (const v of [viewOf(0), viewOf(1)]) {
             v.c.forEach(p => add(p[0], p[1]));
-            if (state.papers) { const p = papersOf(v); for (let i = 0; i < p.length; i += 2) add(p[i], p[i + 1]); }
+            // Toggling the sample must not move any centre or change the axes.
+            const p = papersOf(v);
+            for (let i = 0; i < p.length; i += 2) add(p[i], p[i + 1]);
         }
         limits = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: (x1 - x0) * 1.14, h: (y1 - y0) * 1.14 };
     }
@@ -253,12 +261,12 @@
 
         // Moving the two markers never requires redrawing all 2,600 papers.
         const dpr = Math.max(2, window.devicePixelRatio || 1), cv = plot.canvas;
-        const key = [W,H,dpr,compact,state.period,state.a,state.b,state.papers,spot].join('/');
+        const key = [W,H,dpr,compact,state.period,state.a,state.b,paperLayer(),spot].join('/');
         if (key !== plot.cloudKey) {
             cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
             const ctx = cv.getContext('2d');
             ctx.scale(dpr,dpr);
-            plot.cloud = state.papers ? paintCloud(ctx, v, plot.to, Math.max(.85,Math.min(1.7,bh*.005)), spot) : null;
+            plot.cloud = paperLayer() ? paintCloud(ctx, v, plot.to, Math.max(.85,Math.min(1.7,bh*.005)), spot) : null;
             plot.cloudKey = key;
         }
 
@@ -266,8 +274,8 @@
         const xy = AREAS.map((_, i) => point(plot, i)), [fx, fy] = xy[focus], [nx, ny] = xy[near];
         const leaders = svg('g', { 'aria-hidden': 'true' });
         out.append(leaders, svg('path', { d: `M${fx} ${fy}L${nx} ${ny}`, stroke: colours.near, 'stroke-width': 1.4, 'stroke-dasharray': '4 3' }));
-        if (!state.papers) xy.forEach(([x, y], i) => {
-            if (i !== focus && i !== near) out.append(svg('circle', { cx: x, cy: y, r: 4.2, fill: SHADES[i], stroke: '#fff', 'stroke-width': 1 }));
+        if (!plot.cloud) xy.forEach(([x, y], i) => {
+            if (i !== focus && i !== near) out.append(svg('circle', { class: 'other-area', cx: x, cy: y, r: 4.2, stroke: '#fff', 'stroke-width': 1, 'data-area': i }));
         });
         out.append(
             svg('circle', { cx: fx, cy: fy, r: 6.5, fill: colours.focus, stroke: '#fff', 'stroke-width': 1.2 }),
@@ -282,16 +290,14 @@
     let textSizes;
     function measureLabels(out) {
         const group = svg('g', { visibility: 'hidden' });
-        for (const cls of ['area-label', 'area-label is-focus']) {
-            AREAS.forEach((_, i) => group.append(svg('text', { x: 0, y: 0, class: cls }, short(i))));
-        }
+        AREAS.forEach((_, i) => group.append(svg('text', { x: 0, y: 0, class: 'area-label is-focus' }, short(i))));
         out.append(group);
         textSizes = Array.from(group.children, node => node.getBBox());
         group.remove();
     }
-    function candidates(plot, i, [x, y], big) {
-        const frame = plot.box, size = textSizes[i + (big ? AREAS.length : 0)];
-        const w = size.width, h = size.height, gap = big ? 11 : 8, options = [];
+    function candidates(plot, i, [x, y]) {
+        const frame = plot.box, size = textSizes[i];
+        const w = size.width, h = size.height, gap = 11, options = [];
         function put(l, t) {
             const r = l + w, b = t + h;
             if (l >= frame.l + 3 && r <= frame.r - 3 && t >= frame.t + 3 && b <= frame.b - 3) {
@@ -301,13 +307,18 @@
         put(x + gap, y - h / 2);
         put(x - gap - w, y - h / 2);
         // Keep both key names inside the plot even in a dense cluster near an edge.
-        const offsets = big ? [x - w / 2, x + gap, x - gap - w] : [x - w / 2];
-        for (let row = 0; row <= (big ? 4 : 0); row++) {
+        const offsets = [x - w / 2, x + gap, x - gap - w];
+        for (let row = 0; row <= 4; row++) {
             const margin = gap + row * (h + 4);
             for (const left of offsets) {
-                const l = big ? Math.max(frame.l + 4, Math.min(left, frame.r - 4 - w)) : left;
+                const l = Math.max(frame.l + 4, Math.min(left, frame.r - 4 - w));
                 put(l, y - margin - h);
                 put(l, y + margin);
+            }
+        }
+        if (!plot.cloud) {
+            for (const left of [frame.l+4, frame.r-4-w]) {
+                for (const top of [frame.t+4, y-h/2, frame.b-4-h]) put(left, top);
             }
         }
         return options;
@@ -316,45 +327,48 @@
     function addLabel(target, i, b, cls) {
         target.append(svg('text', { x: b.x, y: b.y, 'data-area': i, class: 'area-label ' + cls }, short(i)));
     }
-    /* Selected and nearest areas are always named. The rest are named where there is room. */
+    /* Only the two areas in the comparison have permanent labels. */
     function placeLabels(plot, xy, focus, near, leaders, colours) {
         if (!textSizes) measureLabels(plot.svg);
         const taken = [], dots = xy.map(([x, y], i) => {
             const radius = i === focus || i === near ? 7 : 4;
             return { l: x - radius, r: x + radius, t: y - radius, b: y + radius };
         });
-        const order = [focus, near];
-        if (!state.papers) order.push(...AREAS.map((_, i) => i).filter(i => i !== focus && i !== near));
-        order.forEach((i, rank) => {
-            const big = rank < 2;
-            const options = candidates(plot, i, xy[i], big);
+        for (const i of [focus, near]) {
+            const options = candidates(plot, i, xy[i]);
             const other = dots[i === focus ? near : focus];
-            const free = options.filter(b => !taken.some(t => clash(t, b)) && !(big && clash(other, b)));
-            const best = plot.cloud ? cloudLabel(plot, free, xy[i]) :
-                free.find(b => !dots.some((d, j) => j !== i && clash(d, b))) || (big ? free[0] : null);
-            if (!best) return;
-            if (big) {
-                const [x, y] = xy[i], tx = Math.max(best.l, Math.min(x, best.r)), ty = Math.max(best.t, Math.min(y, best.b));
-                if (Math.hypot(x - tx, y - ty) > 16) {
-                    leaders.append(svg('line', { x1: x, y1: y, x2: tx, y2: ty, stroke: i === focus ? colours.focus : colours.near, 'stroke-width': 0.8 }));
-                }
+            const free = options.filter(b => !taken.some(t => clash(t, b)) && !clash(other, b));
+            const best = labelPosition(plot, free, xy[i], xy[i === focus ? near : focus], dots);
+            if (!best) continue;
+            const [x, y] = xy[i], tx = Math.max(best.l, Math.min(x, best.r)), ty = Math.max(best.t, Math.min(y, best.b));
+            if (Math.hypot(x - tx, y - ty) > 16) {
+                leaders.append(svg('line', { x1: x, y1: y, x2: tx, y2: ty, stroke: i === focus ? colours.focus : colours.near, 'stroke-width': 0.8 }));
             }
             taken.push(best);
             addLabel(plot.svg, i, best, i === focus ? 'is-focus' : i === near ? 'is-near' : '');
-        });
+        }
         plot.taken = taken;
         plot.dots = dots;
     }
 
     // Prefer a short leader into white space over printing a name on top of a dense group.
-    function cloudLabel(plot, options, [x,y]) {
+    function labelPosition(plot, options, [x,y], [x2,y2], dots) {
         const xy = plot.cloud;
         let best, cost = Infinity;
         for (const b of options) {
             let score = Math.hypot(Math.max(b.l-x, x-b.r, 0), Math.max(b.t-y, y-b.b, 0));
             if (score >= cost) continue;
-            for (let k=0; k<xy.length && score<cost; k+=2) {
-                if (xy[k]>b.l-2 && xy[k]<b.r+2 && xy[k+1]>b.t-2 && xy[k+1]<b.b+2) score+=3;
+            // Leave the dashed line connecting the two centres visible.
+            for (let i=1; i<10; i++) {
+                const u=x+(x2-x)*i/10, v=y+(y2-y)*i/10;
+                if (u>b.l-2 && u<b.r+2 && v>b.t-2 && v<b.b+2) { score+=70; break; }
+            }
+            if (xy) {
+                for (let k=0; k<xy.length && score<cost; k+=2) {
+                    if (xy[k]>b.l-2 && xy[k]<b.r+2 && xy[k+1]>b.t-2 && xy[k+1]<b.b+2) score+=3;
+                }
+            } else {
+                for (const dot of dots) if (clash(dot,b)) score+=150;
             }
             if (score<cost) { best=b; cost=score; }
         }
@@ -367,7 +381,6 @@
         for (const plot of plots) {
             if (!plot.over) continue;
             plot.over.replaceChildren();
-            plot.svg.querySelector('.is-hovered')?.classList.remove('is-hovered');
             plot.svg.classList.toggle('on-centre', hover !== null && hover < 26);
             const mark = markedItem();
             if (mark === null) continue;
@@ -376,13 +389,9 @@
             plot.over.append(svg('circle', { cx: p[0], cy: p[1], r: 10, fill: 'none', stroke: '#000', 'stroke-width': 1.6 }));
             const near = viewOf(plot.side).nn[state.area][0];
             if (hover !== state.area && hover !== near) {
-                const existing = plot.svg.querySelector(`text[data-area="${hover}"]`);
-                if (existing) existing.classList.add('is-hovered');
-                else {
-                    const box = candidates(plot, hover, p, true).find(b => !plot.taken.some(t => clash(t, b)) &&
-                        !plot.dots.some(d => clash(d, b)));
-                    if (box) addLabel(plot.over, hover, box, 'is-hover');
-                }
+                const boxes = candidates(plot, hover, p).filter(b => !plot.taken.some(t => clash(t, b)));
+                const box = boxes.find(b => !plot.dots.some(d => clash(d, b))) || boxes[0];
+                if (box) addLabel(plot.over, hover, box, 'is-hover');
             }
         }
         readout();
@@ -408,13 +417,13 @@
         let text;
         const hover = markedItem();
         if (hover === null) {
-            text = state.papers
-                ? 'Select a dot to follow the same paper on both maps.'
+            text = paperLayer()
+                ? 'Select a dot to see one paper’s reading lists.'
                 : 'Select any area on either map to compare it.';
         } else if (hover < 26) {
             text = `${AREAS[hover]}, marked on both maps.`;
         } else {
-            text = `${AREAS[paperArea(hover)]} · Paper ${paperNumber(hover)} of 100. `;
+            text = `Example · ${AREAS[paperArea(hover)]} · Paper ${paperNumber(hover)} of 100. `;
             if (hover === pinned) {
                 $('readout').replaceChildren(text, el('a', { href: '#ten-maps' }, 'See it on all ten maps'));
                 return;
@@ -425,7 +434,7 @@
     }
 
     function hit(plot, event) {
-        const label = event.target?.closest('text[data-area]');
+        const label = event.target?.closest('[data-area]');
         const r = plot.svg.getBoundingClientRect(), x = event.clientX - r.left, y = event.clientY - r.top;
         const nearest = (from, to, reach) => {
             let best = null, d = reach;
@@ -433,7 +442,7 @@
             return best;
         };
         const touch = event.pointerType === 'touch', named = label ? Number(label.dataset.area) : null;
-        if (!state.papers) return named ?? nearest(0, 26, touch ? 22 : 12);
+        if (!plot.cloud) return named ?? nearest(0, 26, touch ? 22 : 12);
         // Only the two centres actually drawn can take a click away from a paper.
         if (named !== null) return named;
         for (const i of [state.area, viewOf(plot.side).nn[state.area][0]]) {
@@ -473,18 +482,18 @@
             } else if ((e.key === 'Enter' || e.key === ' ') && hover !== null && hover < 26) {
                 e.preventDefault(); choose({ area: hover });
             } else if (e.key === 'Escape') { setHover(null); pin(null); }
-            else if (state.papers && /^[np]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            else if (paperLayer() && /^[np]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
                 e.preventDefault();
                 stepPaper(e.key.toLowerCase() === 'n' ? 1 : -1);
             }
         });
     }
     function pin(i, at = 'maps') {
+        const previousLayer = paperLayer();
         hover = null;
         pinned = i;
-        if (i !== null && (!state.papers || paperArea(i) !== state.area)) {
-            state.area = paperArea(i);
-            state.papers = 1;
+        if (paperLayer() !== previousLayer || (i !== null && paperArea(i) !== state.area)) {
+            if (i !== null) state.area = paperArea(i);
             update(true, at);
         } else {
             drawHover(); drawThumbs(); renderSelection(); writeHash(true, at);
@@ -503,7 +512,10 @@
         if (top < 0 || bottom > 0) window.scrollBy({top:Math.max(top,bottom),behavior:motion()});
     });
     $('next-paper').addEventListener('click', () => stepPaper(1));
-    $('clear-paper').addEventListener('click', () => { pin(null); $('trace').focus({ preventScroll: true }); });
+    $('clear-paper').addEventListener('click', () => {
+        pin(null);
+        $(paperLayer() ? 'trace' : 'show-papers').focus({ preventScroll: true });
+    });
     /* Stacked maps: bring the other one into view if both fit on the screen. */
     function showBoth() {
         const r = grid.getBoundingClientRect();
@@ -546,7 +558,7 @@
         const d = [3, 4, 5, 6, 7, 8, 9, 10].find(n => new Set(cos.map(c => c.toFixed(n))).size === 3) || 10;
         return el('ol', { class: 'rank-list' }, v.nn[state.area].map((a, i) => el('li', {}, el('span', {}, i + 1 + '.'), el('span', {}, AREAS[a]), el('span', { class: 'cosine' }, cos[i].toFixed(d)))));
     }
-    /* The answer for the current comparison: one sentence above the maps, the numbers below. */
+    /* Keep the aggregate headline stable when a single reading list is inspected. */
     function renderSelection() {
         const A = MODELS[state.a], B = MODELS[state.b], area = AREAS[state.area], years = PERIODS[state.period];
         const [na, nb] = [0, 1].map(s => AREAS[viewOf(s).nn[state.area][0]]);
@@ -555,11 +567,12 @@
         $('reading-lists').style.setProperty('--slot', (100/k)+'%');
         const paper = pinned === null ? null : paperInfo(pinned);
         const agreement = na===nb ? `Both models place ${na} closest to ${area}.` : `The models disagree on the closest area to ${area}.`;
-        $('finding').replaceChildren(el('strong',{},agreement),
-            paper ? ` For paper ${paperNumber(pinned)}, they share ` : ' On average, they share ',
-            el('strong',{}, (paper ? paper.open : Number(open.toFixed(2)))+' of '+k+' papers'),
-            ' when searching the full collection.');
-        $('steps').hidden = !paper; $('trace').hidden = !!paper;
+        $('finding').replaceChildren(el('strong',{},agreement), ' Across 100 searches of the full collection, their lists share ',
+            el('strong',{}, Number(open.toFixed(2))+' of '+k+' papers'), ' on average.');
+        $('steps').hidden = !paper;
+        $('trace').hidden = !paperLayer() || !!paper;
+        $('list-title').querySelector('h3').textContent = paper ? 'Reading lists for one paper' : 'Papers that both models find';
+        $('reading-lists').classList.toggle('is-example', !!paper);
         const row = (label, n) => el('div', { class: 'list-row' }, el('span', {}, label),
             el('span', { class: 'slots', 'aria-hidden': 'true' }, el('i', { style: `width:${100 * n / k}%` })),
             el('strong', { class: 'metric-value' }, `${n.toFixed(paper ? 0 : 2)} of ${k} papers (${pct(n / k)})`));
@@ -574,10 +587,10 @@
                     .map(([name,same,full])=>el('tr',{},el('th',{scope:'row'},name),el('td',{},pct(same)),el('td',{},pct(full)))))));
         $('list-details').replaceChildren(
             el('p', {}, paper
-                ? [`Paper ${paperNumber(pinned)} · ${paper.subfield}, ${paper.year}. `, el('a', { id: 'paper-link', href: 'https://openalex.org/' + paper.id, target: '_blank', rel: 'noopener noreferrer' }, 'View on OpenAlex')]
+                ? [el('strong',{},'Example '+paperNumber(pinned)+' of 100'), ` · ${paper.subfield}, ${paper.year}. `, el('a', { id: 'paper-link', href: 'https://openalex.org/' + paper.id, target: '_blank', rel: 'noopener noreferrer' }, 'View on OpenAlex')]
                 : `Average for 100 starting papers in ${area}, ${years}.`),
             row('Same area and period', paper ? paper.local : local), row('Full collection', paper ? paper.open : open),
-            ...(paper ? [el('p',{},`For all 100 starting papers in ${area}, the averages are ${local.toFixed(2)} locally and ${open.toFixed(2)} in the full collection.`)] : []),
+            ...(paper ? [el('p',{},`Average for the 100 starting papers in ${area}: ${local.toFixed(2)} within the area and period, ${open.toFixed(2)} in the full collection.`)] : []),
             baseline, el('a',{href:'#results','data-open':'tab-pairs'},'Compare all 45 pairs'));
 
         const p = profile(state.area);
@@ -603,7 +616,7 @@
 
     /* ---------- All ten maps ---------- */
     const thumbs = MODELS.map((m,i)=>{
-        const canvas = el('canvas', {role:'img','aria-describedby':'ten-help'});
+        const canvas = el('canvas', {role:'img',tabindex:0,'aria-describedby':'ten-help ten-paper'});
         const variance = el('small',{}), near = el('span',{class:'near-name'});
         const line = el('p',{class:'thumb-near'},el('i',{'aria-hidden':'true'}),near);
         const compare = el('button',{type:'button',class:'win98-btn','data-thumb':i,onclick:()=>compareWith(i)});
@@ -613,7 +626,7 @@
         const t = {i,node,canvas,near,line,variance,role,compare,base:el('canvas',{})};
         $('thumbs').append(node);
         canvas.addEventListener('click', e=>{
-            if (!state.papers || !t.cloud) return;
+            if (!t.cloud) return;
             const r = canvas.getBoundingClientRect();
             const x=e.clientX-r.left-canvas.clientLeft, y=e.clientY-r.top-canvas.clientTop;
             const n = paperAt(t.cloud,x,y,10);
@@ -621,7 +634,7 @@
             pickInGrid(canvas,()=>pin(n===pinned ? null : n,'ten-maps'));
         });
         canvas.addEventListener('keydown', e=>{
-            if (!state.papers || e.metaKey || e.ctrlKey || e.altKey) return;
+            if (e.metaKey || e.ctrlKey || e.altKey) return;
             const delta={ArrowRight:1,ArrowLeft:-1,n:1,p:-1}[e.key];
             if (delta===undefined && !['Enter',' ','Escape'].includes(e.key)) return;
             e.preventDefault();
@@ -654,43 +667,41 @@
         choose(state[other] === i ? { [own]: i, [other]: state[own] } : { [own]: i });
     }
 
-    // One extent per period and layer, including the extremes of every model.
+    // The ten maps always show the same 2,600 papers, independently of the pair.
     const extents = new Map();
     function thumbExtent() {
-        const key = state.period*2 + state.papers;
+        const key = state.period;
         if (!extents.has(key)) {
             let l=Infinity, r=-Infinity, b=Infinity, t=-Infinity;
             const include = (x,y)=>{ l=Math.min(l,x); r=Math.max(r,x); b=Math.min(b,y); t=Math.max(t,y); };
             for (const views of maps.views) {
                 const v = views[state.period];
                 for (const [x,y] of v.c) include(x,y);
-                if (state.papers) {
-                    const p = papersOf(v);
-                    for (let k=0; k<p.length; k+=2) include(p[k],p[k+1]);
-                }
+                const p = papersOf(v);
+                for (let k=0; k<p.length; k+=2) include(p[k],p[k+1]);
             }
             extents.set(key,{cx:(l+r)/2,cy:(b+t)/2,w:r-l,h:t-b});
         }
         return extents.get(key);
     }
     function drawThumbs() {
-        const e=thumbExtent(), coloured=!!state.papers;
+        const e=thumbExtent();
         const accent=cssVar('--accent-color'), clay=cssVar('--near-color');
         const dpr=Math.max(2,window.devicePixelRatio || 1);
         for (const t of thumbs) {
             const {i,canvas,base}=t,v=maps.views[i][state.period];
             const W=canvas.clientWidth,H=canvas.clientHeight;
             if (!W || !H) continue;
-            const padding=coloured ? 5.5 : 9;
+            const padding=5.5;
             const scale=Math.min((W-2*padding)/e.w,(H-2*padding)/e.h);
             const to=(x,y)=>[W/2+(x-e.cx)*scale,H/2-(y-e.cy)*scale];
-            const key=[state.period,state.papers,W,H,dpr].join('/');
+            const key=[state.period,W,H,dpr].join('/');
             if (t.key!==key) {
                 base.width=canvas.width=Math.round(W*dpr);
                 base.height=canvas.height=Math.round(H*dpr);
                 const bg=base.getContext('2d');
                 bg.scale(dpr,dpr);
-                t.cloud = coloured ? paintCloud(bg,v,to,Math.max(.56,Math.min(.92,Math.min(W,H)*.0053))) : null;
+                t.cloud = paintCloud(bg,v,to,Math.max(.56,Math.min(.92,Math.min(W,H)*.0053)));
                 t.key=key;
             }
             const ctx=canvas.getContext('2d');
@@ -703,10 +714,7 @@
                 ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke();
             };
             const near=v.nn[state.area][0], [x,y]=to(...v.c[state.area]), [nx,ny]=to(...v.c[near]);
-            if (!coloured) v.c.forEach((p,a)=>{
-                if (a!==state.area && a!==near) disc(...to(...p),3,SHADES[a],'#fff',.7);
-            });
-            const radius=coloured ? 3.7 : 5, half=radius*.87;
+            const radius=3.7, half=radius*.87;
             ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(nx,ny);
             ctx.setLineDash([2.5,2.5]);ctx.strokeStyle=clay;ctx.lineWidth=1.2;ctx.stroke();ctx.setLineDash([]);
             disc(x,y,radius,accent,'#fff',1.2);
@@ -723,7 +731,7 @@
         }
         $('ten-paper').textContent = pinned===null
             ? 'Select a dot to follow the same paper across all ten maps.'
-            : 'Paper '+paperNumber(pinned)+' · '+AREAS[paperArea(pinned)];
+            : 'Example '+paperNumber(pinned)+' of 100 · '+AREAS[paperArea(pinned)];
         $('ten-paper').parentElement.classList.toggle('is-tracking',pinned!==null);
         $('ten-clear').hidden=pinned===null;
     }
@@ -736,10 +744,7 @@
             t.near.title=AREAS[near];
             t.variance.textContent=v.variance.toFixed(1)+'%';
             t.variance.title='Variation among area centres shown on this map';
-            t.canvas.tabIndex=state.papers ? 0 : -1;
             t.canvas.setAttribute('aria-label',MODELS[t.i]+', '+PERIODS[state.period]+'. The area closest to '+area+' is '+AREAS[near]+'. '+v.variance.toFixed(1)+'% of variation among centres shown.');
-            if (state.papers) t.canvas.setAttribute('aria-describedby','ten-help ten-paper');
-            else t.canvas.removeAttribute('aria-describedby');
             const side=t.i===state.a?'A':t.i===state.b?'B':null;
             t.role.hidden=!side;t.compare.hidden=!!side;
             t.role.textContent=side?'On map '+side:'';
@@ -757,31 +762,30 @@
             : order.length+' different areas rank closest to '+area+'.';
         const explanation = !same && count>order[1][1] ? ' '+count+' of the ten models choose '+AREAS[nearest]+'.' : '';
         $('ten-finding').replaceChildren(el('strong',{},answer),explanation);
-        document.querySelectorAll('.sample-key, .ten-track').forEach(n=>n.hidden=!state.papers);
-        $('thumbs').classList.toggle('has-papers',!!state.papers);
     }
 
 
     /* ---------- Help ---------- */
     const HELP = {
         map: ['How to read the map',
-            '<strong>One dot, one paper.</strong> I show the same 100 papers from each area for the years you choose. Select a dot to follow that paper across models.',
+            '<strong>One dot, one paper.</strong> I show the same 100 papers from each area for the years you choose. Select a dot to follow one example across models. The ring marks that paper. The blue circle and the diamond still refer to whole areas.',
             '<strong>The blue circle</strong> marks the selected area. I use every paper in the area and period to calculate its centre. I rescale the average vector to unit length, so the centre can fall outside the cloud of dots.',
-            '<strong>The orange diamond</strong> marks the closest area in the full model. It can look farther away on a flat map. The percentage tells you how much of the variation among the 26 centres fits on the page.'],
+            '<strong>The orange diamond</strong> marks the closest area in the full model. It can look farther away on a flat map. The percentage measures how much of the variation among the 26 centres fits on the page.'],
         lists: ['Papers that both models find', 'I take a starting paper and ask each model for the closest 10, 25 or 50 papers, depending on the list length you choose. The bars show how many papers are on <strong>both lists</strong>, whatever their order. If you follow one paper, you see its own count. Otherwise you see the average for 100 starting papers.', 'In the first search, the candidates come from the same area and period. In the second, they can be any of the other 499,999 papers. That changes both the number and the mix of candidates, and it gives the models more ways to differ.', 'A shared paper is not necessarily a better one. Two different lists can be equally useful.'],
         nearest: ['Closest areas', 'These are the three areas whose centres have the highest <strong>cosine similarity</strong> to the selected area. I use every paper in the period and the full vectors. The diamond on each map marks the first.', 'Compare the numbers within one model only. Each model spreads its vectors differently.', 'Close alternatives often swap places. When two models differ, the first choice of one is among the first three of the other in 84.9% of cases.']
     };
     function openHelp(key) {
-        const [title, ...paragraphs] = HELP[key];
-        if (key === 'map' && !state.papers) {
-            paragraphs[0] = '<strong>One dot, one area.</strong> Select an area on either large map to compare it. Turn on <strong>Show papers</strong> under the two maps to see individual papers.';
-            paragraphs[1] = '<strong>The blue circle</strong> marks the selected area. Its centre uses every paper from that area and period.';
+        const [title, ...paragraphs] = HELP[key === 'areas' ? 'map' : key];
+        if (key === 'areas') {
+            paragraphs[0] = '<strong>One dot, one area.</strong> Select a grey dot to compare that area on both maps. Each centre uses all papers in that area and period.';
+            paragraphs[1] = '<strong>The blue circle</strong> marks your area. Both maps use the same scale. Switching on <strong>Show sample papers</strong> adds 100 dots per area without moving either marker.';
         }
         $('help-title').textContent = title;
         $('help-content').innerHTML = paragraphs.map(p => `<p>${p}</p>`).join('');
         $('help').showModal();
     }
-    document.querySelectorAll('.map-guide').forEach(button => button.addEventListener('click', () => openHelp('map')));
+    document.querySelectorAll('.map-guide').forEach(button => button.addEventListener('click', () =>
+        openHelp(button.closest('#maps') && !paperLayer() ? 'areas' : 'map')));
     $('help').addEventListener('click', e => { if (e.target === $('help') || e.target.closest('button')) $('help').close(); });
 
     /* ---------- Model pairs ---------- */
@@ -983,7 +987,11 @@
     }
     function update(push, at) {
         $('period-select').value = state.period;
-        $('show-papers').checked = !!state.papers;
+        $('show-papers').checked = paperLayer();
+        $('maps').classList.toggle('with-papers', paperLayer());
+        $('maps').querySelector('.sample-key').hidden = !paperLayer();
+        $('maps').querySelector('.other-key').hidden = paperLayer();
+        $('area-count').textContent = 'Selected area · '+count(samples[state.period][state.area].areaSize)+' papers';
         $('model-a').value = state.a; $('model-b').value = state.b;
         $('area-value').textContent = AREAS[state.area];
         [...list.children].forEach((o, i) => { o.classList.toggle('is-selected', i === state.area); o.setAttribute('aria-selected', String(i === state.area)); });
@@ -1088,7 +1096,7 @@
         e.preventDefault();
         if (a.dataset.example) {
             pinned = hover = spot = null;
-            Object.assign(state, EXAMPLES[a.dataset.example]);
+            Object.assign(state, EXAMPLES[a.dataset.example], {papers:0});
             update(null);
         }
         if (a.dataset.open) openAnswer(a.dataset.open);

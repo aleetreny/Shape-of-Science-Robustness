@@ -1,0 +1,89 @@
+/* Same fonts, inset selects and table rules as the maps. */
+#figures [hidden] { display: none !important; }
+#figures { min-width: 0; max-width: 100%; }
+.evidence-selectors {
+    background: #f0ede6;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .75rem 1rem;
+    padding: .85rem 1.35rem 1rem;
+}
+.evidence-selectors label {
+    display: flex; flex-direction: column; min-width: 0; gap: .3rem;
+    font: bold .76rem/1.5 var(--code-font);
+    letter-spacing: .04em; text-transform: uppercase;
+}
+.evidence-selectors label:first-child { flex: 0 1 10.25rem; }
+.evidence-selectors label:last-child { flex: 1 1 23rem; }
+.evidence-selectors #topic-label { flex: 1 1 17rem; }
+.evidence-selectors .select-box { display: block; width: 100%; overflow: hidden; }
+.evidence-selectors .select-box:focus-within { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+.evidence-selectors .select-box select { display: block; height: 39px; text-overflow: ellipsis; font-size: .82rem; }
+.evidence-body { padding: 1.1rem 1.35rem 1.3rem; background: white; }
+.evidence-body h3 { font: bold 1.05rem/1.45 var(--body-font); color: var(--accent-color); }
+.evidence-body p, .evidence-body figcaption { margin-top: .55rem; font-size: .95rem; line-height: 1.55; }
+#evidence-caption:empty { display: none; }
+.paper-figure-wrap { margin-top: .85rem; overflow: auto; max-height: 76vh; scroll-margin-top: 3.2rem; overscroll-behavior-x: contain; border: 1px solid var(--border-color); }
+#figure-image { display: block; margin-inline: auto; width: 100%; height: auto; max-height: 73vh; object-fit: contain; background: white; }
+.paper-figure-wrap.enlarged #figure-image { width: max(175%, 1100px); max-width: none; max-height: none; }
+.inline-size, .data-tools, .data-position, #data-paging { display: flex; align-items: center; gap: .45rem .8rem; flex-wrap: wrap; }
+#figures .win98-btn { font-size: .75rem; min-height: 36px; padding-inline: .75rem; }
+#figures .win98-btn:disabled { color: #575757; opacity: .7; cursor: default; }
+#size-help, .data-position, #figures .source { color: #454545; font: .78rem/1.55 var(--code-font); }
+#related-data:not(:empty) { margin-top: .75rem; border-top: 1px dashed var(--border-color); padding-top: .6rem; font-size: .93rem; }
+#related-data a { text-underline-offset: .18em; }
+#paper-table h4 { font: bold .84rem/1.5 var(--code-font); margin: 1rem 0 -.3rem; }
+#paper-table p { font-size: .88rem; }
+#figures .source { overflow-wrap: anywhere; }
+.evidence-scroll { overflow: auto; border: 1px solid var(--border-color); max-height: min(66vh, 46rem); margin-top: .7rem; }
+.evidence-scroll:focus-visible, .paper-figure-wrap:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.evidence-table { width: 100%; border-spacing: 0; font: .76rem/1.5 var(--code-font); color: #1a1a1a; text-align: left; }
+.evidence-table thead { position: sticky; top: 0; z-index: 3; }
+.evidence-table :is(td, th) { padding: .55rem .65rem; border-bottom: 1px solid #d5d2cb; white-space: pre-line; font-variant-numeric: tabular-nums; min-width: 5.3rem; vertical-align: top; }
+.evidence-table thead th { background: #efede7; vertical-align: bottom; color: #222; }
+.evidence-table thead [colspan] { text-align: center; border-left: 1px solid #cecac1; }
+.evidence-table tbody tr { background: #fff; }
+.evidence-table tbody tr:nth-child(even) { background: #f8f7f4; }
+.evidence-table tbody tr:hover { background: #ffffe0; }
+.evidence-table tbody th { background: inherit; }
+.evidence-table .numeric { text-align: right; white-space: nowrap; }
+.evidence-table .sentence { min-width: 12.5rem; overflow-wrap: anywhere; font: .89rem/1.5 var(--body-font); }
+.evidence-table .identifier { min-width: 15rem; overflow-wrap: anywhere; font: .75rem/1.5 var(--code-font); }
+.evidence-table.pin-first tr > :first-child { position: sticky; left: 0; box-shadow: 1px 0 #cecac1; }
+.evidence-table.pin-first tbody tr > :first-child { background: inherit; }
+#paper-data .evidence-table th { min-width: 7rem; max-width: 15rem; overflow-wrap: anywhere; }
+#paper-data .evidence-table td { min-width: 7rem; max-width: 26rem; overflow-wrap: anywhere; }
+#paper-data .evidence-table td.numeric { min-width: 5rem; }
+.data-tools { padding-top: 1rem; font: .8rem var(--code-font); }
+#filter-rows, #rows-page { height: 36px; padding: 3px 7px; color: #111; background: white; font: .82rem var(--code-font); border: 2px inset #ddd; border-radius: 0; }
+#filter-rows { flex: 1 1 10rem; min-width: 0; max-width: 25rem; }
+#rows-page { width: 5.2rem; }
+#download-rows { margin-left: auto; }
+.data-position { justify-content: space-between; margin-top: .65rem; }
+#data-paging { font-size: .75rem; gap: .3rem .6rem; }
+@media (max-width: 740px) {
+    .evidence-selectors { padding: .65rem; gap: .5rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+    .evidence-selectors label:last-child { grid-column: 1 / -1; }
+    .evidence-selectors:has(#topic-label[hidden]) { grid-template-columns: minmax(6.7rem, 1fr) minmax(0, 2fr); }
+    .evidence-selectors #topic-label[hidden] + label { grid-column: 2; }
+    .evidence-selectors label { font-size: .68rem; }
+    .evidence-selectors .select-box select { padding-left: .55rem; height: 40px; font-size: .73rem; }
+    .evidence-body { padding: .8rem; }
+    .evidence-body h3 { font-size: 1rem; }
+    .evidence-body p, #paper-table p, #related-data:not(:empty) { font-size: .89rem; }
+    .evidence-table :is(td, th) { min-width: 4.65rem; padding: .45rem .55rem; }
+    .evidence-table tbody :is(td, th):not(.sentence,.identifier), .evidence-table thead th { font-size: .72rem; }
+    .evidence-table.pin-first tr > :first-child { min-width: 6rem; max-width: 7.5rem; overflow-wrap: anywhere; }
+    #figures .win98-btn { min-height: 40px; }
+    #figures #data-paging .win98-btn { min-width: 0; padding-inline: .42rem; }
+    #rows-page { width: 4.1rem; }
+    #data-paging { width: 100%; justify-content: space-between; gap: .3rem; font-size: .71rem; }
+    #data-paging label { white-space: nowrap; }
+    #page-count { display: none; }
+    .data-tools { padding-top: .65rem; gap: .5rem; }
+    #filter-rows { min-width: 45%; font-size: 1rem; }
+    #download-rows { margin-left: 0; }
+    #paper-data .evidence-table thead th { min-width: 5.75rem; }
+}
